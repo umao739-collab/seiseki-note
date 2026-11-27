@@ -373,6 +373,10 @@ run('G02 GG に全教科をまとめて貼る: 教科ごとに 知・思・主�
   ok(t.rows.every((r) => r.cells.length === t.header.length && r.cells[3] === ''), '学期の評定が空でない');
   const y = SL.ggAll(cd, '1年間');
   ok(y.rows.every((r) => r.cells.length === y.header.length));
+  // 要録の画面は10教科の列がいつも並ぶ。6年は生活の4列が空
+  eq(y.header.length, 40);
+  eq(y.header.slice(16, 20), ['生活_知', '生活_思', '生活_主', '生活_評定']);
+  ok(y.rows.every((r) => r.cells.slice(16, 20).join('') === ''), '生活の列が空でない');
 });
 
 run('G03 GG の学年ごとの教科の並び（1〜6年の GG の見出しと同じ）', () => {
