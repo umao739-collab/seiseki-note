@@ -105,6 +105,10 @@
   table.grid th.rh { position: sticky; left: 0; background: #FFF9EE; z-index: 2; font-weight: 500; color: var(--ink); cursor: pointer; user-select: none; }
   table.grid th.rh.no { color: var(--ink-soft); text-align: center; }
   table.grid th.rh.nm { border-right: 2px solid var(--line-d); }
+  /* 学級平均の行（見出しのすぐ下）。スクロールしても見えたままにする */
+  table.grid thead tr.frow th { top: 34px; background: #EEF5E8; font-size: 14px; border-bottom: 2px solid var(--line-d); }
+  table.grid thead tr.grow ~ tr.frow th { top: 64px; }
+  table.grid thead tr.frow th.corner.foot { left: 0; z-index: 6; color: var(--ink-soft); font-size: 13px; border-right: 2px solid var(--line-d); }
   table.grid td.cell { min-width: 52px; text-align: center; cursor: cell; user-select: none; position: relative; }
   table.grid td.ro { background: #FBF7F0; color: var(--ink-soft); }
   table.grid td.ed { background: var(--card); }

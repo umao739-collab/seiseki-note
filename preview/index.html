@@ -112,6 +112,10 @@
   table.grid th.rh { position: sticky; left: 0; background: #FFF9EE; z-index: 2; font-weight: 500; color: var(--ink); cursor: pointer; user-select: none; }
   table.grid th.rh.no { color: var(--ink-soft); text-align: center; }
   table.grid th.rh.nm { border-right: 2px solid var(--line-d); }
+  /* 学級平均の行（見出しのすぐ下）。スクロールしても見えたままにする */
+  table.grid thead tr.frow th { top: 34px; background: #EEF5E8; font-size: 14px; border-bottom: 2px solid var(--line-d); }
+  table.grid thead tr.grow ~ tr.frow th { top: 64px; }
+  table.grid thead tr.frow th.corner.foot { left: 0; z-index: 6; color: var(--ink-soft); font-size: 13px; border-right: 2px solid var(--line-d); }
   table.grid td.cell { min-width: 52px; text-align: center; cursor: cell; user-select: none; position: relative; }
   table.grid td.ro { background: #FBF7F0; color: var(--ink-soft); }
   table.grid td.ed { background: var(--card); }
@@ -1467,15 +1471,26 @@ function validateHyoteiRule_(rule, subjectConf) {
    * GG の見出し（国語_知 国語_思 国語_主 国語_評定 社会_知 …）と列がずれないようにする。
    */
   SL.ggAll = function (cd, term) {
-    var subs = cd.subjects.slice().sort(function (a, b) {
-      var ia = SL.GG_SUBJECT_ORDER.indexOf(a.name), ib = SL.GG_SUBJECT_ORDER.indexOf(b.name);
-      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-    });
+    // 学期の成績（通知表）の画面は、その学年の教科だけが並ぶ。
+    // 要録の画面は、学年に関係なく10教科（国語〜外国語）の列がいつも同じ順に並ぶので、その学年にない教科は空の4列にする。
+    var have = {};
+    cd.subjects.forEach(function (sub) { have[sub.name] = sub; });
+    var slots;
+    if (term === YEAR) {
+      slots = SL.GG_SUBJECT_ORDER.map(function (name) { return { name: name, sub: have[name] || null }; });
+    } else {
+      slots = cd.subjects.slice().sort(function (a, b) {
+        var ia = SL.GG_SUBJECT_ORDER.indexOf(a.name), ib = SL.GG_SUBJECT_ORDER.indexOf(b.name);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      }).map(function (sub) { return { name: sub.name, sub: sub }; });
+    }
     var header = [];
-    subs.forEach(function (sub) { ['知', '思', '主', '評定'].forEach(function (g) { header.push(SL.ggSubjectName(sub.name) + '_' + g); }); });
+    slots.forEach(function (sl) { ['知', '思', '主', '評定'].forEach(function (g) { header.push(SL.ggSubjectName(sl.name) + '_' + g); }); });
     var rows = cd.students.map(function (st) {
       var cells = [];
-      subs.forEach(function (sub) {
+      slots.forEach(function (sl) {
+        var sub = sl.sub;
+        if (!sub) { cells.push('', '', '', ''); return; }
         var ev = SL.evalFor(cd, sub, st.key, term);
         var useHyotei = term === YEAR ? sub.hyoteiYear : sub.hyoteiTerm;
         ['知', '思', '主'].forEach(function (g) {
@@ -1487,7 +1502,11 @@ function validateHyoteiRule_(rule, subjectConf) {
       });
       return { key: st.key, no: st.no, name: st.name, cells: cells };
     });
-    return { subjects: subs.map(function (x) { return SL.ggSubjectName(x.name); }), header: header, rows: rows };
+    return {
+      subjects: slots.filter(function (x) { return x.sub; }).map(function (x) { return SL.ggSubjectName(x.name); }),
+      columns: slots.map(function (x) { return SL.ggSubjectName(x.name) + (x.sub ? '' : '（空）'); }),
+      header: header, rows: rows
+    };
   };
 
   /** 表の値をタブ区切りの文字にする（スプレッドシート・GGに貼れる形）。 */
@@ -1985,6 +2004,16 @@ function validateHyoteiRule_(rule, subjectConf) {
       htr.appendChild(th);
     });
     thead.appendChild(htr);
+    // ---------- 見出しのすぐ下の行（学級平均など・入力しない）。スクロールしても見えたままにする ----------
+    var ftds = [];
+    if (opts.footer) {
+      var ftr = el('tr', 'frow');
+      var fth = el('th', 'corner foot', opts.footerLabel || '');
+      fth.colSpan = 2;
+      ftr.appendChild(fth);
+      cols.forEach(function () { var th = el('th', 'foot'); ftr.appendChild(th); ftds.push(th); });
+      thead.appendChild(ftr);
+    }
     table.appendChild(thead);
 
     // ---------- 本体 ----------
@@ -2033,7 +2062,15 @@ function validateHyoteiRule_(rule, subjectConf) {
       td.className = cls;
       if (v && v.title) td.title = v.title; else td.removeAttribute('title');
     }
-    function paintAll() { for (var r = 0; r < nR; r++) for (var c = 0; c < nC; c++) paintCell(r, c); }
+    function paintFooter() {
+      ftds.forEach(function (td, c) {
+        var v = opts.footer(c) || {};
+        td.textContent = v.text === null || v.text === undefined ? '' : String(v.text);
+        td.className = 'foot' + (cols[c].cls ? ' ' + cols[c].cls : '') + (v.cls ? ' ' + v.cls : '');
+        if (v.title) td.title = v.title; else td.removeAttribute('title');
+      });
+    }
+    function paintAll() { for (var r = 0; r < nR; r++) for (var c = 0; c < nC; c++) paintCell(r, c); paintFooter(); }
     function inSel(r, c) {
       return r >= Math.min(sel.r0, sel.r1) && r <= Math.max(sel.r0, sel.r1) && c >= Math.min(sel.c0, sel.c1) && c <= Math.max(sel.c0, sel.c1);
     }
@@ -3031,6 +3068,25 @@ function validateHyoteiRule_(rule, subjectConf) {
         var res = SL.testResult(cd, sub, col.test, rows[r].key);
         return { text: res ? pct(res.rate) : '' };
       },
+      // 見出しのすぐ下の行: 学級平均（点数が入っている子だけで出す）
+      footerLabel: '学級平均',
+      footer: function (c) {
+        var col = cols[c], sum = 0, n = 0;
+        rows.forEach(function (row) {
+          if (col.kind === 'score') {
+            var v = ((cd.scores[col.test.testId] || {})[row.key] || {})[col.kanten];
+            if (v === undefined || v === null || v === '') return;
+            sum += Number(v); n++;
+          } else {
+            var res = SL.testResult(cd, sub, col.test, row.key);
+            if (!res) return;
+            sum += res.rate; n++;
+          }
+        });
+        if (!n) return { text: '' };
+        var avg = Math.round(sum / n * 10) / 10;
+        return { text: col.kind === 'score' ? avg : pct(avg), title: '点数が入っている ' + n + '人（' + rows.length + '人中）の平均' };
+      },
       normalize: function (r, c, input) { return SL.normScore(input, cols[c].test.points[cols[c].kanten]); },
       onChange: function (changes) {
         changes.forEach(function (ch) {
@@ -3210,7 +3266,7 @@ function validateHyoteiRule_(rule, subjectConf) {
           copyText(SL.toTsv(all.rows.map(function (r) { return r.cells; })), '全教科をまとめてコピーしました（' + all.rows.length + '人・' + all.subjects.length + '教科）');
         } }, '📋 全教科をまとめてコピー'),
         h('span', { class: 'small' }, (term === YEAR ? 'GG の指導要録「学年ごと」' : 'GG の' + term + 'の成績') + 'で、いちばん上の子の「国語_知」のマスをクリックして Ctrl+V →「保存」。',
-          h('br'), h('span', { class: 'muted' }, '並び：' + SL.ggAll(cd, term).subjects.join('→') + '（教科ごとに 知・思・主・評定）。' + (term === YEAR ? '' : '学期の評定は空のまま貼ります。')))));
+          h('br'), h('span', { class: 'muted' }, '並び：' + SL.ggAll(cd, term).columns.join('→') + '（教科ごとに 知・思・主・評定）。' + (term === YEAR ? 'この学年にない教科は、空のまま貼ります。' : '学期の評定は空のまま貼ります。')))));
   }
   function copyText(text, done) {
     function fallback() {

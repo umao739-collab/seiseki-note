@@ -78,6 +78,16 @@
       htr.appendChild(th);
     });
     thead.appendChild(htr);
+    // ---------- 見出しのすぐ下の行（学級平均など・入力しない）。スクロールしても見えたままにする ----------
+    var ftds = [];
+    if (opts.footer) {
+      var ftr = el('tr', 'frow');
+      var fth = el('th', 'corner foot', opts.footerLabel || '');
+      fth.colSpan = 2;
+      ftr.appendChild(fth);
+      cols.forEach(function () { var th = el('th', 'foot'); ftr.appendChild(th); ftds.push(th); });
+      thead.appendChild(ftr);
+    }
     table.appendChild(thead);
 
     // ---------- 本体 ----------
@@ -126,7 +136,15 @@
       td.className = cls;
       if (v && v.title) td.title = v.title; else td.removeAttribute('title');
     }
-    function paintAll() { for (var r = 0; r < nR; r++) for (var c = 0; c < nC; c++) paintCell(r, c); }
+    function paintFooter() {
+      ftds.forEach(function (td, c) {
+        var v = opts.footer(c) || {};
+        td.textContent = v.text === null || v.text === undefined ? '' : String(v.text);
+        td.className = 'foot' + (cols[c].cls ? ' ' + cols[c].cls : '') + (v.cls ? ' ' + v.cls : '');
+        if (v.title) td.title = v.title; else td.removeAttribute('title');
+      });
+    }
+    function paintAll() { for (var r = 0; r < nR; r++) for (var c = 0; c < nC; c++) paintCell(r, c); paintFooter(); }
     function inSel(r, c) {
       return r >= Math.min(sel.r0, sel.r1) && r <= Math.max(sel.r0, sel.r1) && c >= Math.min(sel.c0, sel.c1) && c <= Math.max(sel.c0, sel.c1);
     }

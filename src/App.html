@@ -786,6 +786,25 @@
         var res = SL.testResult(cd, sub, col.test, rows[r].key);
         return { text: res ? pct(res.rate) : '' };
       },
+      // 見出しのすぐ下の行: 学級平均（点数が入っている子だけで出す）
+      footerLabel: '学級平均',
+      footer: function (c) {
+        var col = cols[c], sum = 0, n = 0;
+        rows.forEach(function (row) {
+          if (col.kind === 'score') {
+            var v = ((cd.scores[col.test.testId] || {})[row.key] || {})[col.kanten];
+            if (v === undefined || v === null || v === '') return;
+            sum += Number(v); n++;
+          } else {
+            var res = SL.testResult(cd, sub, col.test, row.key);
+            if (!res) return;
+            sum += res.rate; n++;
+          }
+        });
+        if (!n) return { text: '' };
+        var avg = Math.round(sum / n * 10) / 10;
+        return { text: col.kind === 'score' ? avg : pct(avg), title: '点数が入っている ' + n + '人（' + rows.length + '人中）の平均' };
+      },
       normalize: function (r, c, input) { return SL.normScore(input, cols[c].test.points[cols[c].kanten]); },
       onChange: function (changes) {
         changes.forEach(function (ch) {
